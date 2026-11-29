@@ -1,0 +1,88 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#000;--line:#232733;--text:#eef1f7;--mute:#98a0b3;--gold:#e8c15a;--up:#4da3ff;--down:#ff7a45}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:15px/1.5 sans-serif;padding:20px 16px 90px}
+h1{font:700 34px/1.1 sans-serif-condensed,sans-serif;margin-bottom:16px}
+h3{font-size:17px}p{color:var(--mute)}
+.card{display:block;width:100%;background:linear-gradient(160deg,#151822,#0c0d12);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px;color:var(--text);text-align:left;font:inherit}
+.hero{border-color:var(--gold);padding:24px 18px;box-shadow:0 0 32px #e8c15a26}
+button:active{transform:scale(.97)}
+button.b{width:100%;border:0;border-radius:14px;padding:15px;font:700 16px sans-serif;background:var(--gold);color:#000;margin-top:10px}
+.row{display:flex;gap:8px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#090a0e;border-top:1px solid var(--line);padding:8px}
+nav button{flex:1;background:none;border:0;color:var(--mute);padding:12px 0;font:600 13px sans-serif}
+nav button.on{color:var(--gold)}
+svg{width:100%;height:240px}
+input{display:block;width:100%;background:#000;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:13px;font-size:17px;margin:4px 0 12px}
+.bar{height:6px;background:var(--line);border-radius:3px;margin-top:8px}.bar i{display:block;height:6px;border-radius:3px;background:var(--gold)}
+.big{font:700 44px sans-serif-condensed,sans-serif;color:var(--gold)}
+</style></head><body><main id="m"></main><nav id="n"></nav>
+<script>
+// name, price path, key level, answer, idea, entry, stop, mistake
+const S=[
+["Support bounce",[62,40,58,41,56,41,47],40,"buy","Price has held the same floor several times and turns up from it again.","Buy after a candle closes back up from support.","Below the support zone.","Buying while price is still falling."],
+["Resistance rejection",[38,60,44,59,45,60,53],60,"sell","Price keeps failing at the same ceiling and turns down.","Sell after a candle closes back down from resistance.","Above the resistance zone.","Selling before any rejection appears."],
+["Breakout and retest",[40,55,43,55,45,69,56,61],55,"buy","Old resistance breaks, then acts as support.","Buy when the retest holds and price turns up.","Below the retested level.","Chasing the first breakout candle."],
+["Uptrend pullback",[25,48,37,61,49,74,61,66],61,"buy","Higher highs and higher lows. Join after a pause.","Buy when the pullback turns up near the old high.","Below the pullback low.","Selling just because price looks high."],
+["Downtrend pullback",[75,52,63,39,51,26,39,34],39,"sell","Lower highs and lower lows. Join after a bounce.","Sell when the bounce turns down near the old low.","Above the bounce high.","Buying just because price looks cheap."],
+["No setup: wait",[40,61,40,60,41,59,50],0,"wait","Price sits in the middle of a range with no clear edge.","Stay out until price reaches an edge or breaks it.","No trade, so no stop.","Forcing a trade out of boredom."],
+["Double bottom",[62,35,52,35,57,52,57],52,"buy","Two lows hold at a similar price, then the middle high breaks.","Buy when the broken middle high holds on a retest.","Below the retest low.","Buying before the middle high breaks."],
+["Double top",[38,65,48,65,43,48,43],48,"sell","Two highs fail at a similar price, then the middle low breaks.","Sell when the broken middle low rejects a retest.","Above the retest high.","Selling before the middle low breaks."],
+["Failed breakout",[42,60,43,59,45,69,53],60,"sell","Price breaks above resistance but quickly falls back inside.","Sell after a close back below resistance.","Above the false breakout high.","Buying the first spike without a hold."],
+["Failed breakdown",[58,40,57,41,55,31,47],40,"buy","Price breaks below support but quickly climbs back inside.","Buy after a close back above support.","Below the false breakdown low.","Selling the first drop without a hold."],
+["Breakdown and retest",[62,45,58,45,55,30,44,38],45,"sell","Old support breaks, then acts as resistance.","Sell when the retest rejects and price turns down.","Above the retested level.","Chasing the first drop."],
+["Rising triangle",[30,60,40,60,49,69,60,65],60,"buy","Rising lows press into a flat ceiling until it breaks.","Buy when the broken ceiling holds on a retest.","Below the retest low.","Buying inside the pattern too early."]];
+let D;try{D=JSON.parse(localStorage.cg)}catch(e){}
+D=D||{s:[],days:[],j:[],ok:false};
+while(D.s.length<S.length)D.s.push([0,0]);
+D.j=D.j||[];
+const save=()=>{try{localStorage.cg=JSON.stringify(D)}catch(e){}};
+const $=id=>document.getElementById(id),R=a=>(Math.random()-.5)*a;
+let timer,Q;
+const total=()=>D.s.reduce((a,x)=>[a[0]+x[0],a[1]+x[1]],[0,0]);
+const pct=x=>x[0]?Math.round(x[1]/x[0]*100):0;
+function show(h){$("m").innerHTML=h;scrollTo(0,0)}
+function nav(t){clearInterval(timer);$("n").innerHTML=["Home","Learn","Practice","Risk","Stats"].map(x=>`<button class="${x==t?'on':''}" onclick="go('${x}')">${x}</button>`).join("")}
+function go(t){if(!D.ok)return;nav(t);V[t]()}
+function candles(path,start){let c=[],p=start??path[0];for(let i=1;i<path.length;i++)for(let k=1;k<=5;k++){let to=path[i-1]+(path[i]-path[i-1])*k/5+(k<5?R(4):R(1));c.push([p,to,Math.max(p,to)+Math.random()*2,Math.min(p,to)-Math.random()*2]);p=to}return c}
+function chart(c,level,slots){const w=360/slots,y=v=>230-v*2.2;return `<svg viewBox="0 0 360 240">${level?`<line x1="0" x2="360" y1="${y(level)}" y2="${y(level)}" stroke="#e8c15a" stroke-dasharray="6 5"/>`:''}${c.map((k,i)=>{const col=k[1]>=k[0]?'#4da3ff':'#ff7a45',x=i*w+w/2;return `<line x1="${x}" x2="${x}" y1="${y(k[2])}" y2="${y(k[3])}" stroke="${col}"/><rect x="${x-w*.35}" width="${w*.7}" y="${y(Math.max(k[0],k[1]))}" height="${Math.max(1.5,Math.abs(k[1]-k[0])*2.2)}" fill="${col}"/>`}).join('')}</svg>`}
+function practice(i){nav("Practice");const fixed=i>=0,id=fixed?i:Math.floor(Math.random()*S.length),s=S[id],c=candles(s[1]);Q={id,c,next:fixed?i:-1,done:false};
+show(`<h1>What would you do?</h1><div class="card"><div id="ch">${chart(c,s[2],c.length+10)}</div><p>Simulated chart. A dashed line marks a key level.</p></div><div id="a" class="row">${[["buy","Buy","var(--up)"],["sell","Sell","var(--down)"],["wait","Wait","var(--gold)"]].map(b=>`<button class="b" style="background:${b[2]}" onclick="answer('${b[0]}')">${b[1]}</button>`).join('')}</div><div id="f"></div>`)}
+function answer(a){if(Q.done)return;Q.done=true;const s=S[Q.id],good=a==s[3],last=Q.c[Q.c.length-1][1];
+D.s[Q.id][0]++;if(good)D.s[Q.id][1]++;const d=new Date().toDateString();if(!D.days.includes(d))D.days.push(d);save();
+const held=Math.random()<.65;let dir=s[3]=="sell"?-1:1;if(s[3]=="wait")dir=Math.random()<.5?-1:1;else if(!held)dir=-dir;
+const next=candles([last,last+dir*(s[3]=="wait"?6:16),last+dir*(s[3]=="wait"?-3:20)],last);let n=0;
+$("a").innerHTML="";timer=setInterval(()=>{n++;$("ch").innerHTML=chart(Q.c.concat(next.slice(0,n)),s[2],Q.c.length+10);if(n>=next.length){clearInterval(timer);
+$("f").innerHTML=`<div class="card"><h3 style="color:${good?'var(--gold)':'var(--down)'}">${good?'You followed the rule':'The rule says: '+s[3].toUpperCase()}</h3><p>${s[0]}. ${s[4]}</p><p>${s[3]=="wait"?'Random moves can look tempting afterwards.':held?'This time the setup worked.':'This time the setup failed. Good rules still lose sometimes.'}</p><button class="b" onclick="practice(Q.next)">Next chart</button></div>`}},180)}
+function lesson(i){const s=S[i];show(`<h1>${s[0]}</h1><div class="card">${chart(candles(s[1]),s[2],(s[1].length-1)*5)}</div>${[["The idea",4],["Entry",5],["Stop loss",6],["Common mistake",7]].map(x=>`<div class="card"><h3>${x[0]}</h3><p>${s[x[1]]}</p></div>`).join('')}<button class="b" onclick="practice(${i})">Practice this setup</button>`)}
+function calc(){const v=k=>parseFloat($(k).value),l=v("bal")*v("risk")/100/(v("stop")*v("pip")),ok=isFinite(l)&&l>0&&v("rr")>0;$("out").textContent=ok?(Math.floor(l*100+1e-9)/100).toFixed(2)+" lots":"Check inputs";$("tp").textContent=ok?"Take profit distance: "+(v("stop")*v("rr")).toFixed(1)+" pips":""}
+const Z=[
+["Price closes back up from support. The rule says?",["Buy","Sell"],0],
+["Price sits in the middle of a range. Best choice?",["Wait","Buy"],0],
+["Where does a stop go on a buy?",["Above entry","Below entry"],1],
+["Broken resistance often gets retested as?",["Support","Nothing useful"],0],
+["Risk 10 to make 20. Reward to risk is?",["2 to 1","1 to 2"],0],
+["A good setup can still lose.",["True","False"],0],
+["After a loss, you should?",["Double the size","Keep your risk rule"],1],
+["A higher high and higher low show?",["Downtrend","Uptrend"],1]];
+const G=[["Candle","Open, high, low and close for one period."],["Support","An area where falling price has often stopped."],["Resistance","An area where rising price has often stopped."],["Stop loss","The exit that limits a losing trade."],["Take profit","The exit planned for a winning trade."],["Pip","A standard small price step in forex."],["Lot","The size unit of a forex trade."],["Spread","The gap between buy and sell prices."],["Drawdown","The fall from an account peak."]];
+let qi=0,score=0,locked=false,armed=false;
+function quiz(){if(qi>=Z.length){show(`<h1>Quiz done</h1><div class="card"><div class="big">${score} / ${Z.length}</div><button class="b" onclick="startQuiz()">Try again</button></div>`);return}
+const q=Z[qi];show(`<h1>Question ${qi+1}</h1><div class="card"><h3>${q[0]}</h3>${q[1].map((x,i)=>`<button class="b" onclick="pick(${i})">${x}</button>`).join('')}<p id="r"></p></div>`)}
+function startQuiz(){qi=0;score=0;quiz()}
+function pick(i){if(locked)return;locked=true;const q=Z[qi],ok=i==q[2];if(ok)score++;$("r").textContent=ok?"Correct":"Answer: "+q[1][q[2]];const at=$("r");setTimeout(()=>{locked=false;if($("r")===at){qi++;quiz()}},1100)}
+function glossary(){show(`<h1>Glossary</h1>`+G.map(g=>`<div class="card"><h3>${g[0]}</h3><p>${g[1]}</p></div>`).join(''))}
+const esc=t=>t.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function journal(){show(`<h1>Trade journal</h1><div class="card"><label>Pair and reason<input id="jt" maxlength="200"></label><label>Result in R (for example 2 or -1)<input id="jr" type="number" step="0.1"></label><button class="b" onclick="addJ()">Save trade</button></div><div class="card"><div class="big">${+D.j.reduce((a,x)=>a+x.r,0).toFixed(2)} R</div><p>Total of saved trades</p></div>`+D.j.map((x,i)=>`<div class="card"><h3>${x.r} R</h3><p>${esc(x.t)}</p><button class="b" onclick="delJ(${i})">Delete</button></div>`).join(''))}
+function addJ(){const t=$("jt").value.trim(),r=parseFloat($("jr").value);if(!t||!isFinite(r))return;D.j.unshift({t,r});save();journal()}
+function delJ(i){D.j.splice(i,1);save();journal()}
+function wipe(b){if(!armed){armed=true;b.textContent="Tap again to erase everything";return}D={s:S.map(()=>[0,0]),days:[],j:[],ok:true};save();go("Home")}
+const V={
+Home(){armed=false;const t=total();show(`<h1>Train before you trade.</h1><div class="card hero"><h3>Chart challenge</h3><p>Read the chart, decide, then see what happens.</p><button class="b" onclick="go('Practice')">Start training</button></div><div class="card"><div class="big">${D.days.length}</div><p>Training days</p></div><div class="card"><div class="big">${t[0]}</div><p>Charts completed</p></div>${[["startQuiz()","Quiz"],["journal()","Trade journal"],["glossary()","Glossary"],["wipe(this)","Reset progress"]].map(x=>`<button class="b" onclick="${x[0]}">${x[1]}</button>`).join('')}<p>Education only. Not financial advice.</p>`)},
+Learn(){show(`<h1>Strategies</h1>`+S.map((s,i)=>`<button class="card" onclick="lesson(${i})"><h3>${s[0]}</h3><p>${s[4]}</p></button>`).join(''))},
+Practice(){practice(-1)},
+Risk(){show(`<h1>Position size</h1><div class="card">${[["bal","Account balance",1000],["risk","Risk per trade (%)",1],["stop","Stop distance (pips)",20],["rr","Reward to risk",2],["pip","Pip value per 1 lot",10]].map(f=>`<label>${f[1]}<input id="${f[0]}" type="number" inputmode="decimal" value="${f[2]}" oninput="calc()"></label>`).join('')}<div class="big" id="out"></div><h3 id="tp"></h3><p>Rounded down. A pip value of 10 fits EUR/USD on a USD account. Check your broker.</p></div>`);calc()},
+Stats(){const t=total();show(`<h1>Your progress</h1><div class="card"><div class="big">${pct(t)}%</div><p>Rule accuracy, not a profit forecast</p></div>`+S.map((s,i)=>`<div class="card"><h3>${s[0]}</h3><p>${D.s[i][1]} of ${D.s[i][0]} correct</p><div class="bar"><i style="width:${pct(D.s[i])}%"></i></div></div>`).join(''))}};
+if(D.ok)go("Home");else show(`<h1>Before you start</h1><div class="card"><p>Trading carries a high risk of loss and you may lose all of your capital. Candle Gym is an educational tool with simulated charts. It is not financial advice and does not promise profit.</p><button class="b" onclick="D.ok=true;save();go('Home')">I understand</button></div>`);
+</script></body></html>
